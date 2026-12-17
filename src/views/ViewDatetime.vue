@@ -32,7 +32,9 @@ import { fullNameOf } from '@/api/coworkers'
 import {
 	branchServices,
 	dropBranches,
-	isBookingHoliday,
+	bookingClosedMessage,
+	CLINIC_HOLIDAY_MESSAGE,
+	MAMMOGRAPHY_HOLIDAY_MESSAGE,
 	getBranch,
 	loadedBranch,
 	nearestSlots,
@@ -293,12 +295,11 @@ function cancel() {
 const saving = ref(false)
 const saveError = ref('')
 const patientDraft = {}
-const closedMessage = 'В этот день клиника не работает. Выберите другую дату.'
 const closedNotice = ref('')
 
-async function refreshClosedDay() {
+async function refreshClosedDay(message) {
 	confirming.value = false
-	closedNotice.value = closedMessage
+	closedNotice.value = message
 	date.value = null
 	time.value = null
 	selectedTime.value = null
@@ -338,7 +339,8 @@ async function submit() {
 	saving.value = true
 	saveError.value = ''
 	try {
-		if (isBookingHoliday(date.value)) return await refreshClosedDay()
+		const closedMessage = bookingClosedMessage(date.value, serviceId.value)
+		if (closedMessage) return await refreshClosedDay(closedMessage)
 		await submitPatientBooking({
 			otherPerson: otherPerson.value,
 			patient: patient.value,
@@ -352,8 +354,9 @@ async function submit() {
 		confirming.value = false
 		success.value = true
 	} catch (e) {
-		if (apiErrorMessage(e, e.message) === closedMessage) {
-			await refreshClosedDay()
+		const message = apiErrorMessage(e, e.message)
+		if (message === CLINIC_HOLIDAY_MESSAGE || message === MAMMOGRAPHY_HOLIDAY_MESSAGE) {
+			await refreshClosedDay(message)
 			return
 		}
 		console.warn('[datetime] appointment/create failed', e)
@@ -371,7 +374,11 @@ async function submit() {
 	<div class="min-h-screen flex flex-col p-2.5">
 		<UiPageTitle>Выбрать дату и время</UiPageTitle>
 
-		<p v-if="closedNotice" role="alert" class="mb-2.5 rounded-card bg-card p-4 text-15 text-brand">
+		<p
+			v-if="closedNotice"
+			role="alert"
+			class="mb-2.5 rounded-card bg-card p-4 text-15 text-brand"
+		>
 			{{ closedNotice }}
 		</p>
 		<UiLoader v-if="loading" label="Загружаем расписание" />

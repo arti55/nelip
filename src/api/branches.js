@@ -204,8 +204,20 @@ const NELIP_HOLIDAYS = new Set([
 	'2027-01-07',
 ])
 
-export function isBookingHoliday(date) {
-	return COMPANY_ID === 4 && NELIP_HOLIDAYS.has(date)
+const NELIP_EXTRA_WORKDAYS = new Set(['2027-01-04', '2027-01-05'])
+const NELIP_MAMMOGRAPHY_ID = '1393'
+
+export const CLINIC_HOLIDAY_MESSAGE = 'В этот день клиника не работает. Выберите другую дату.'
+export const MAMMOGRAPHY_HOLIDAY_MESSAGE =
+	'В этот день маммография недоступна. Выберите другую дату.'
+
+export function bookingClosedMessage(date, serviceId) {
+	if (COMPANY_ID !== 4) return ''
+	if (NELIP_HOLIDAYS.has(date)) return CLINIC_HOLIDAY_MESSAGE
+	if (date === '2026-12-30' && String(serviceId) === NELIP_MAMMOGRAPHY_ID) {
+		return MAMMOGRAPHY_HOLIDAY_MESSAGE
+	}
+	return ''
 }
 
 // Дату разбираем вручную: new Date('2026-10-18') — это UTC-полночь, и в часовом
@@ -216,8 +228,9 @@ function weekdayOf(date) {
 	return new Date(year, month - 1, day).getDay()
 }
 
-function isWorkday(date) {
-	if (isBookingHoliday(date)) return false
+function isWorkday(date, serviceId) {
+	if (bookingClosedMessage(date, serviceId)) return false
+	if (COMPANY_ID === 4 && NELIP_EXTRA_WORKDAYS.has(date)) return true
 	const weekday = weekdayOf(date)
 	return weekday === null || !WEEKEND_WEEKDAYS.has(weekday)
 }
@@ -339,7 +352,7 @@ function stepOf(minutes) {
 // свободного слота: иначе при каждой новой записи соседние старты съезжали бы, и
 // человек видел бы разное время на одном и том же дне.
 export function slotGrid(branch, masterId, date, service = null) {
-	if (!isWorkday(date)) return []
+	if (!isWorkday(date, service?.id)) return []
 	const window = dayWindow(branch, masterId, service, date)
 	const minutes = serviceMinutes(service)
 	const byMaster = bySchedule(branch, date)
